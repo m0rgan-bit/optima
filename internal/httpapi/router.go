@@ -18,6 +18,7 @@ type Deps struct {
 	DB         Pinger
 	Categories CategoryLister
 	Users      UserStore
+	Products   ProductStore
 	Tokens     TokenService
 	Log        *slog.Logger
 }
@@ -26,6 +27,7 @@ type Deps struct {
 func NewRouter(d Deps) http.Handler {
 	mux := http.NewServeMux()
 	ah := &authHandlers{users: d.Users, tokens: d.Tokens, log: d.Log}
+	ph := &productHandlers{store: d.Products, log: d.Log}
 	protected := requireAuth(d.Tokens)
 
 	mux.HandleFunc("GET /health", health(d.DB))
@@ -34,6 +36,9 @@ func NewRouter(d Deps) http.Handler {
 	mux.HandleFunc("POST /api/auth/register", ah.register)
 	mux.HandleFunc("POST /api/auth/login", ah.login)
 	mux.Handle("GET /api/auth/me", protected(http.HandlerFunc(ah.me)))
+
+	mux.HandleFunc("GET /api/products/{id}", ph.get)
+	mux.Handle("POST /api/products", protected(http.HandlerFunc(ph.create)))
 	return mux
 }
 

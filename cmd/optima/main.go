@@ -58,6 +58,7 @@ func main() {
 			DB:         pool,
 			Categories: queries,
 			Users:      queries,
+			Products:   queries,
 			Tokens:     tokens,
 			Log:        log,
 		}),
