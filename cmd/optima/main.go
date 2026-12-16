@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/m0rgan-bit/optima/internal/config"
+	"github.com/m0rgan-bit/optima/internal/database"
 	"github.com/m0rgan-bit/optima/internal/httpapi"
 )
 
@@ -23,18 +24,32 @@ func main() {
 		os.Exit(1)
 	}
 
+	// Ctrl+C или сигнал остановки отменяют ctx, и всё приложение начинает завершаться.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	if err := database.Migrate(cfg.DatabaseURL); err != nil {
+		log.Error("migrations failed", "err", err)
+		os.Exit(1)
+	}
+	log.Info("migrations applied")
+
+	pool, err := database.NewPool(ctx, cfg.DatabaseURL)
+	if err != nil {
+		log.Error("database connection failed", "err", err)
+		os.Exit(1)
+	}
+	defer pool.Close()
+
 	srv := &http.Server{
 		Addr:              ":" + cfg.HTTPPort,
-		Handler:           httpapi.NewRouter(),
+		Handler:           httpapi.NewRouter(pool),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
 
-	// При Ctrl+C или сигнале остановки даём серверу 5 секунд корректно завершиться.
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	go func() {
 		<-ctx.Done()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
