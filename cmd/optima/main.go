@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/m0rgan-bit/optima/internal/auth"
 	"github.com/m0rgan-bit/optima/internal/config"
 	"github.com/m0rgan-bit/optima/internal/database"
 	"github.com/m0rgan-bit/optima/internal/db"
@@ -42,6 +43,12 @@ func main() {
 	}
 	defer pool.Close()
 
+	tokens, err := auth.NewTokenManager(cfg.JWTSecret, cfg.JWTTTL)
+	if err != nil {
+		log.Error("token manager failed", "err", err)
+		os.Exit(1)
+	}
+
 	// queries — сгенерированные sqlc функции, работающие через пул соединений
 	queries := db.New(pool)
 
@@ -50,6 +57,8 @@ func main() {
 		Handler: httpapi.NewRouter(httpapi.Deps{
 			DB:         pool,
 			Categories: queries,
+			Users:      queries,
+			Tokens:     tokens,
 			Log:        log,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,

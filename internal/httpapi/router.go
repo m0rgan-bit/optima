@@ -3,7 +3,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"time"
@@ -18,14 +17,23 @@ type Pinger interface {
 type Deps struct {
 	DB         Pinger
 	Categories CategoryLister
+	Users      UserStore
+	Tokens     TokenService
 	Log        *slog.Logger
 }
 
 // NewRouter возвращает обработчик со всеми маршрутами приложения.
 func NewRouter(d Deps) http.Handler {
 	mux := http.NewServeMux()
+	ah := &authHandlers{users: d.Users, tokens: d.Tokens, log: d.Log}
+	protected := requireAuth(d.Tokens)
+
 	mux.HandleFunc("GET /health", health(d.DB))
 	mux.HandleFunc("GET /api/categories", listCategories(d.Categories, d.Log))
+
+	mux.HandleFunc("POST /api/auth/register", ah.register)
+	mux.HandleFunc("POST /api/auth/login", ah.login)
+	mux.Handle("GET /api/auth/me", protected(http.HandlerFunc(ah.me)))
 	return mux
 }
 
@@ -39,10 +47,4 @@ func health(db Pinger) http.HandlerFunc {
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	}
-}
-
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
 }
