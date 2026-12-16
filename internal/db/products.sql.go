@@ -10,6 +10,17 @@ import (
 	"time"
 )
 
+const countProducts = `-- name: CountProducts :one
+SELECT count(*) FROM products
+`
+
+func (q *Queries) CountProducts(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countProducts)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createProduct = `-- name: CreateProduct :one
 INSERT INTO products (seller_id, category_id, title, description, price)
 VALUES ($1, $2, $3, $4, $5)
@@ -90,6 +101,63 @@ func (q *Queries) GetProduct(ctx context.Context, id int64) (GetProductRow, erro
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const listProducts = `-- name: ListProducts :many
+SELECT p.id, p.seller_id, p.category_id, c.name AS category_name,
+       p.title, p.description, p.price, p.created_at, p.updated_at
+FROM products p
+JOIN categories c ON c.id = p.category_id
+ORDER BY p.created_at DESC, p.id DESC
+LIMIT $2 OFFSET $1
+`
+
+type ListProductsParams struct {
+	PageOffset int32
+	PageLimit  int32
+}
+
+type ListProductsRow struct {
+	ID           int64
+	SellerID     int64
+	CategoryID   int64
+	CategoryName string
+	Title        string
+	Description  string
+	Price        int64
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+// Колонки те же и в том же порядке, что в GetProduct: так обе строки результата одинаковы по составу.
+func (q *Queries) ListProducts(ctx context.Context, arg ListProductsParams) ([]ListProductsRow, error) {
+	rows, err := q.db.Query(ctx, listProducts, arg.PageOffset, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListProductsRow
+	for rows.Next() {
+		var i ListProductsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SellerID,
+			&i.CategoryID,
+			&i.CategoryName,
+			&i.Title,
+			&i.Description,
+			&i.Price,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateProduct = `-- name: UpdateProduct :execrows

@@ -23,3 +23,15 @@ WHERE id = sqlc.arg(id) AND seller_id = sqlc.arg(seller_id);
 -- name: DeleteProduct :execrows
 DELETE FROM products
 WHERE id = sqlc.arg(id) AND seller_id = sqlc.arg(seller_id);
+
+-- name: ListProducts :many
+-- Колонки те же и в том же порядке, что в GetProduct: так обе строки результата одинаковы по составу.
+SELECT p.id, p.seller_id, p.category_id, c.name AS category_name,
+       p.title, p.description, p.price, p.created_at, p.updated_at
+FROM products p
+JOIN categories c ON c.id = p.category_id
+ORDER BY p.created_at DESC, p.id DESC
+LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
+
+-- name: CountProducts :one
+SELECT count(*) FROM products;

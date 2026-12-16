@@ -31,6 +31,8 @@ type ProductStore interface {
 	GetProduct(ctx context.Context, id int64) (db.GetProductRow, error)
 	UpdateProduct(ctx context.Context, arg db.UpdateProductParams) (int64, error)
 	DeleteProduct(ctx context.Context, arg db.DeleteProductParams) (int64, error)
+	ListProducts(ctx context.Context, arg db.ListProductsParams) ([]db.ListProductsRow, error)
+	CountProducts(ctx context.Context) (int64, error)
 }
 
 type productHandlers struct {
