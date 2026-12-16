@@ -9,3 +9,17 @@ SELECT p.id, p.seller_id, p.category_id, c.name AS category_name,
 FROM products p
 JOIN categories c ON c.id = p.category_id
 WHERE p.id = sqlc.arg(id);
+
+-- name: UpdateProduct :execrows
+-- Условие seller_id делает проверку прав частью запроса: чужой товар не изменится.
+UPDATE products
+SET category_id = sqlc.arg(category_id),
+    title       = sqlc.arg(title),
+    description = sqlc.arg(description),
+    price       = sqlc.arg(price),
+    updated_at  = now()
+WHERE id = sqlc.arg(id) AND seller_id = sqlc.arg(seller_id);
+
+-- name: DeleteProduct :execrows
+DELETE FROM products
+WHERE id = sqlc.arg(id) AND seller_id = sqlc.arg(seller_id);

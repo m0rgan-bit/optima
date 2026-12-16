@@ -39,6 +39,8 @@ func NewRouter(d Deps) http.Handler {
 
 	mux.HandleFunc("GET /api/products/{id}", ph.get)
 	mux.Handle("POST /api/products", protected(http.HandlerFunc(ph.create)))
+	mux.Handle("PUT /api/products/{id}", protected(http.HandlerFunc(ph.update)))
+	mux.Handle("DELETE /api/products/{id}", protected(http.HandlerFunc(ph.delete)))
 	return mux
 }
 

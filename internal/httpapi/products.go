@@ -29,6 +29,8 @@ const (
 type ProductStore interface {
 	CreateProduct(ctx context.Context, arg db.CreateProductParams) (int64, error)
 	GetProduct(ctx context.Context, id int64) (db.GetProductRow, error)
+	UpdateProduct(ctx context.Context, arg db.UpdateProductParams) (int64, error)
+	DeleteProduct(ctx context.Context, arg db.DeleteProductParams) (int64, error)
 }
 
 type productHandlers struct {

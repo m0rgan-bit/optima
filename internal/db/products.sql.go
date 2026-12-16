@@ -37,6 +37,24 @@ func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) (i
 	return id, err
 }
 
+const deleteProduct = `-- name: DeleteProduct :execrows
+DELETE FROM products
+WHERE id = $1 AND seller_id = $2
+`
+
+type DeleteProductParams struct {
+	ID       int64
+	SellerID int64
+}
+
+func (q *Queries) DeleteProduct(ctx context.Context, arg DeleteProductParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteProduct, arg.ID, arg.SellerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getProduct = `-- name: GetProduct :one
 SELECT p.id, p.seller_id, p.category_id, c.name AS category_name,
        p.title, p.description, p.price, p.created_at, p.updated_at
@@ -72,4 +90,39 @@ func (q *Queries) GetProduct(ctx context.Context, id int64) (GetProductRow, erro
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const updateProduct = `-- name: UpdateProduct :execrows
+UPDATE products
+SET category_id = $1,
+    title       = $2,
+    description = $3,
+    price       = $4,
+    updated_at  = now()
+WHERE id = $5 AND seller_id = $6
+`
+
+type UpdateProductParams struct {
+	CategoryID  int64
+	Title       string
+	Description string
+	Price       int64
+	ID          int64
+	SellerID    int64
+}
+
+// Условие seller_id делает проверку прав частью запроса: чужой товар не изменится.
+func (q *Queries) UpdateProduct(ctx context.Context, arg UpdateProductParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateProduct,
+		arg.CategoryID,
+		arg.Title,
+		arg.Description,
+		arg.Price,
+		arg.ID,
+		arg.SellerID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
