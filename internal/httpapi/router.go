@@ -4,6 +4,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"time"
 )
@@ -13,10 +14,18 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
+// Deps — всё, что нужно обработчикам от внешнего мира.
+type Deps struct {
+	DB         Pinger
+	Categories CategoryLister
+	Log        *slog.Logger
+}
+
 // NewRouter возвращает обработчик со всеми маршрутами приложения.
-func NewRouter(db Pinger) http.Handler {
+func NewRouter(d Deps) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", health(db))
+	mux.HandleFunc("GET /health", health(d.DB))
+	mux.HandleFunc("GET /api/categories", listCategories(d.Categories, d.Log))
 	return mux
 }
 

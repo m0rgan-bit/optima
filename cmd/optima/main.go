@@ -12,6 +12,7 @@ import (
 
 	"github.com/m0rgan-bit/optima/internal/config"
 	"github.com/m0rgan-bit/optima/internal/database"
+	"github.com/m0rgan-bit/optima/internal/db"
 	"github.com/m0rgan-bit/optima/internal/httpapi"
 )
 
@@ -41,9 +42,16 @@ func main() {
 	}
 	defer pool.Close()
 
+	// queries — сгенерированные sqlc функции, работающие через пул соединений
+	queries := db.New(pool)
+
 	srv := &http.Server{
-		Addr:              ":" + cfg.HTTPPort,
-		Handler:           httpapi.NewRouter(pool),
+		Addr: ":" + cfg.HTTPPort,
+		Handler: httpapi.NewRouter(httpapi.Deps{
+			DB:         pool,
+			Categories: queries,
+			Log:        log,
+		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,
