@@ -44,18 +44,14 @@ func main() {
 	}
 	defer pool.Close()
 
+	imgStore := connectStorage(ctx, cfg, log)
+	log.Info("object storage ready", "bucket", cfg.MinIOBucket)
+
 	tokens, err := auth.NewTokenManager(cfg.JWTSecret, cfg.JWTTTL)
 	if err != nil {
 		log.Error("token manager failed", "err", err)
 		os.Exit(1)
 	}
-
-	imgStore, err := storage.New(ctx, cfg)
-	if err != nil {
-		log.Error("object storage failed", "err", err)
-		os.Exit(1)
-	}
-	log.Info("object storage ready", "bucket", cfg.MinIOBucket, "example_url", imgStore.URL("products/1/example.jpg"))
 
 	// queries — сгенерированные sqlc функции, работающие через пул соединений
 	queries := db.New(pool)
@@ -73,7 +69,7 @@ func main() {
 			Log:        log,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       10 * time.Second,
+		ReadTimeout:       30 * time.Second, // с запасом на загрузку картинок до 5 МБ
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
@@ -91,4 +87,26 @@ func main() {
 		os.Exit(1)
 	}
 	log.Info("server stopped")
+}
+
+// connectStorage подключается к MinIO. При запуске через Docker Compose хранилище может
+// подняться чуть позже приложения, поэтому делаем несколько попыток, прежде чем сдаться.
+func connectStorage(ctx context.Context, cfg config.Config, log *slog.Logger) *storage.Storage {
+	const attempts = 15
+	for i := 1; ; i++ {
+		s, err := storage.New(ctx, cfg)
+		if err == nil {
+			return s
+		}
+		if i == attempts {
+			log.Error("object storage failed", "err", err)
+			os.Exit(1)
+		}
+		log.Warn("object storage not ready, retrying", "attempt", i, "err", err)
+		select {
+		case <-ctx.Done():
+			os.Exit(1)
+		case <-time.After(2 * time.Second):
+		}
+	}
 }

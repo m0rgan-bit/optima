@@ -17,6 +17,7 @@ services:
       timeout: 3s
       retries: 10
 
+  # Официальные образы MinIO удалены с Docker Hub, поэтому используется архивный образ конкретной версии.
   minio:
     image: jcometki/minio:RELEASE.2025-04-22T22-12-26Z-multiarch
     command: server /data --console-address ":9001"
@@ -24,10 +25,40 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
     ports:
-      - "9000:9000"   # API для программы
-      - "9001:9001"   # веб-консоль в браузере
+      - "9000:9000"   # API и ссылки на картинки
+      - "9001:9001"   # веб-консоль
     volumes:
       - minio_data:/data
+
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    restart: on-failure
+    environment:
+      HTTP_PORT: "8080"
+      # внутри Compose сервисы доступны по именам postgres и minio, а не по localhost
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      JWT_TTL: ${JWT_TTL:-24h}
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_BUCKET: ${MINIO_BUCKET:-optima-images}
+      MINIO_USE_SSL: "false"
+      # адрес для браузера: ссылки на картинки открываются на компьютере пользователя
+      MINIO_PUBLIC_URL: ${MINIO_PUBLIC_URL:-http://localhost:9000}
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
 
 volumes:
   pg_data:
