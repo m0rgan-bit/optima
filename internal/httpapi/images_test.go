@@ -66,6 +66,7 @@ type fakeFiles struct {
 	objects      map[string][]byte
 	contentTypes map[string]string
 	putErr       error
+	delErr       error
 }
 
 func newFakeFiles() *fakeFiles {
@@ -86,6 +87,9 @@ func (f *fakeFiles) Put(_ context.Context, key string, r io.Reader, _ int64, con
 }
 
 func (f *fakeFiles) Delete(_ context.Context, key string) error {
+	if f.delErr != nil {
+		return f.delErr
+	}
 	delete(f.objects, key)
 	delete(f.contentTypes, key)
 	return nil

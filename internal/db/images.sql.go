@@ -46,6 +46,33 @@ func (q *Queries) CreateProductImage(ctx context.Context, arg CreateProductImage
 	return i, err
 }
 
+const deleteProductImage = `-- name: DeleteProductImage :one
+DELETE FROM product_images
+WHERE id = $1::bigint
+  AND product_id = $2::bigint
+  AND EXISTS (
+      SELECT 1 FROM products
+      WHERE products.id = $2::bigint
+        AND products.seller_id = $3::bigint
+  )
+RETURNING object_key
+`
+
+type DeleteProductImageParams struct {
+	ID        int64
+	ProductID int64
+	SellerID  int64
+}
+
+// Удаляет картинку, только если она принадлежит товару И товар принадлежит продавцу.
+// Возвращает ключ файла в MinIO; если ничего не удалено — pgx.ErrNoRows.
+func (q *Queries) DeleteProductImage(ctx context.Context, arg DeleteProductImageParams) (string, error) {
+	row := q.db.QueryRow(ctx, deleteProductImage, arg.ID, arg.ProductID, arg.SellerID)
+	var object_key string
+	err := row.Scan(&object_key)
+	return object_key, err
+}
+
 const listImagesForProducts = `-- name: ListImagesForProducts :many
 SELECT id, product_id, object_key, content_type, size_bytes, created_at FROM product_images
 WHERE product_id = ANY($1::bigint[])
@@ -73,6 +100,30 @@ func (q *Queries) ListImagesForProducts(ctx context.Context, productIds []int64)
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProductImageKeys = `-- name: ListProductImageKeys :many
+SELECT object_key FROM product_images WHERE product_id = $1::bigint
+`
+
+func (q *Queries) ListProductImageKeys(ctx context.Context, productID int64) ([]string, error) {
+	rows, err := q.db.Query(ctx, listProductImageKeys, productID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var object_key string
+		if err := rows.Scan(&object_key); err != nil {
+			return nil, err
+		}
+		items = append(items, object_key)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

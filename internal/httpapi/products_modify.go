@@ -89,6 +89,14 @@ func (h *productHandlers) delete(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
 	defer cancel()
 
+	// Ключи файлов собираем ДО удаления товара: строки о картинках удалятся вместе с ним.
+	keys, err := h.images.ListProductImageKeys(ctx, id)
+	if err != nil {
+		h.log.Error("list image keys failed", "id", id, "err", err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+
 	deleted, err := h.store.DeleteProduct(ctx, db.DeleteProductParams{ID: id, SellerID: userID})
 	if err != nil {
 		h.log.Error("delete product failed", "id", id, "err", err)
@@ -98,6 +106,10 @@ func (h *productHandlers) delete(w http.ResponseWriter, r *http.Request) {
 	if deleted == 0 {
 		h.notFoundOrForbidden(ctx, w, id)
 		return
+	}
+	// Строки о картинках удалила база (ON DELETE CASCADE), а файлы в MinIO удаляем сами.
+	for _, key := range keys {
+		h.removeFile(key)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

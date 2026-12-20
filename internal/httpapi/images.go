@@ -35,6 +35,8 @@ var allowedImageTypes = map[string]string{
 type ImageStore interface {
 	CreateProductImage(ctx context.Context, arg db.CreateProductImageParams) (db.ProductImage, error)
 	ListImagesForProducts(ctx context.Context, productIds []int64) ([]db.ProductImage, error)
+	DeleteProductImage(ctx context.Context, arg db.DeleteProductImageParams) (string, error)
+	ListProductImageKeys(ctx context.Context, productID int64) ([]string, error)
 }
 
 // FileStorage — хранилище самих файлов (подходит *storage.Storage, то есть MinIO).

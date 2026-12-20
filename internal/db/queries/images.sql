@@ -11,3 +11,19 @@ RETURNING *;
 SELECT * FROM product_images
 WHERE product_id = ANY(sqlc.arg(product_ids)::bigint[])
 ORDER BY product_id, id;
+
+-- name: DeleteProductImage :one
+-- Удаляет картинку, только если она принадлежит товару И товар принадлежит продавцу.
+-- Возвращает ключ файла в MinIO; если ничего не удалено — pgx.ErrNoRows.
+DELETE FROM product_images
+WHERE id = sqlc.arg(id)::bigint
+  AND product_id = sqlc.arg(product_id)::bigint
+  AND EXISTS (
+      SELECT 1 FROM products
+      WHERE products.id = sqlc.arg(product_id)::bigint
+        AND products.seller_id = sqlc.arg(seller_id)::bigint
+  )
+RETURNING object_key;
+
+-- name: ListProductImageKeys :many
+SELECT object_key FROM product_images WHERE product_id = sqlc.arg(product_id)::bigint;
