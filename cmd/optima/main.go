@@ -15,6 +15,7 @@ import (
 	"github.com/m0rgan-bit/optima/internal/database"
 	"github.com/m0rgan-bit/optima/internal/db"
 	"github.com/m0rgan-bit/optima/internal/httpapi"
+	"github.com/m0rgan-bit/optima/internal/storage"
 )
 
 func main() {
@@ -48,6 +49,13 @@ func main() {
 		log.Error("token manager failed", "err", err)
 		os.Exit(1)
 	}
+
+	imgStore, err := storage.New(ctx, cfg)
+	if err != nil {
+		log.Error("object storage failed", "err", err)
+		os.Exit(1)
+	}
+	log.Info("object storage ready", "bucket", cfg.MinIOBucket, "example_url", imgStore.URL("products/1/example.jpg"))
 
 	// queries — сгенерированные sqlc функции, работающие через пул соединений
 	queries := db.New(pool)
