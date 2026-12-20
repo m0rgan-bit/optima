@@ -107,32 +107,6 @@ func (f *fakeProducts) DeleteProduct(_ context.Context, a db.DeleteProductParams
 	return 0, nil
 }
 
-func (f *fakeProducts) ListProducts(_ context.Context, a db.ListProductsParams) ([]db.ListProductsRow, error) {
-	if f.err != nil {
-		return nil, f.err
-	}
-	var rows []db.ListProductsRow
-	for i := len(f.items) - 1; i >= 0; i-- { // сначала новые
-		rows = append(rows, db.ListProductsRow(f.items[i]))
-	}
-	start := int(a.PageOffset)
-	if start > len(rows) {
-		start = len(rows)
-	}
-	end := start + int(a.PageLimit)
-	if end > len(rows) {
-		end = len(rows)
-	}
-	return rows[start:end], nil
-}
-
-func (f *fakeProducts) CountProducts(context.Context) (int64, error) {
-	if f.err != nil {
-		return 0, f.err
-	}
-	return int64(len(f.items)), nil
-}
-
 // ---- окружение и помощники ----
 
 type productEnv struct {
@@ -541,4 +515,55 @@ func TestProductStoreErrorsHideDetails(t *testing.T) {
 			t.Errorf("GET %s: internal error details leaked: %s", path, rec.Body)
 		}
 	}
+}
+
+// ilikeContains повторяет для заглушки поведение «title ILIKE '%текст%'»:
+// без учёта регистра, с расшифровкой экранированных \% \_ \\ .
+func ilikeContains(title, pattern string) bool {
+	inner := strings.TrimSuffix(strings.TrimPrefix(pattern, "%"), "%")
+	inner = strings.NewReplacer(`\\`, `\`, `\%`, `%`, `\_`, `_`).Replace(inner)
+	return strings.Contains(strings.ToLower(title), strings.ToLower(inner))
+}
+
+// filtered возвращает подходящие товары, сначала новые — как наш SQL.
+func (f *fakeProducts) filtered(titlePattern *string, categoryID, minPrice, maxPrice *int64) []db.GetProductRow {
+	var out []db.GetProductRow
+	for i := len(f.items) - 1; i >= 0; i-- {
+		p := f.items[i]
+		if titlePattern != nil && !ilikeContains(p.Title, *titlePattern) {
+			continue
+		}
+		if categoryID != nil && p.CategoryID != *categoryID {
+			continue
+		}
+		if minPrice != nil && p.Price < *minPrice {
+			continue
+		}
+		if maxPrice != nil && p.Price > *maxPrice {
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+func (f *fakeProducts) ListProducts(_ context.Context, a db.ListProductsParams) ([]db.ListProductsRow, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	all := f.filtered(a.TitlePattern, a.CategoryID, a.MinPrice, a.MaxPrice)
+	start := min(int(a.PageOffset), len(all))
+	end := min(start+int(a.PageLimit), len(all))
+	rows := make([]db.ListProductsRow, 0, end-start)
+	for _, p := range all[start:end] {
+		rows = append(rows, db.ListProductsRow(p))
+	}
+	return rows, nil
+}
+
+func (f *fakeProducts) CountProducts(_ context.Context, a db.CountProductsParams) (int64, error) {
+	if f.err != nil {
+		return 0, f.err
+	}
+	return int64(len(f.filtered(a.TitlePattern, a.CategoryID, a.MinPrice, a.MaxPrice))), nil
 }

@@ -32,7 +32,7 @@ type ProductStore interface {
 	UpdateProduct(ctx context.Context, arg db.UpdateProductParams) (int64, error)
 	DeleteProduct(ctx context.Context, arg db.DeleteProductParams) (int64, error)
 	ListProducts(ctx context.Context, arg db.ListProductsParams) ([]db.ListProductsRow, error)
-	CountProducts(ctx context.Context) (int64, error)
+	CountProducts(ctx context.Context, arg db.CountProductsParams) (int64, error)
 }
 
 type productHandlers struct {
@@ -86,6 +86,9 @@ func toProductResponse(p db.GetProductRow) productResponse {
 func validateProduct(in *productInput) string {
 	in.Title = strings.TrimSpace(in.Title)
 	in.Description = strings.TrimSpace(in.Description)
+	if hasInvalidText(in.Title) || hasInvalidText(in.Description) {
+		return "text contains invalid characters"
+	}
 
 	if n := utf8.RuneCountInString(in.Title); n < 1 || n > maxTitleRunes {
 		return fmt.Sprintf("title must be 1 to %d characters", maxTitleRunes)

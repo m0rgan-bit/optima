@@ -24,6 +24,9 @@ func NewPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 	}
 	cfg.MaxConns = 10
 	cfg.MaxConnLifetime = time.Hour
+	// Запросы с необязательными фильтрами («параметр IS NULL OR ...») нужно планировать
+	// под реальные значения, иначе PostgreSQL может отказаться от индекса.
+	cfg.ConnConfig.RuntimeParams["plan_cache_mode"] = "force_custom_plan"
 
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {

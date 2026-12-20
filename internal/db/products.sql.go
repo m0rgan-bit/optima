@@ -11,11 +11,29 @@ import (
 )
 
 const countProducts = `-- name: CountProducts :one
-SELECT count(*) FROM products
+SELECT count(*)
+FROM products p
+WHERE ($1::text IS NULL OR p.title ILIKE $1::text)
+  AND ($2::bigint IS NULL OR p.category_id = $2::bigint)
+  AND ($3::bigint IS NULL OR p.price >= $3::bigint)
+  AND ($4::bigint IS NULL OR p.price <= $4::bigint)
 `
 
-func (q *Queries) CountProducts(ctx context.Context) (int64, error) {
-	row := q.db.QueryRow(ctx, countProducts)
+type CountProductsParams struct {
+	TitlePattern *string
+	CategoryID   *int64
+	MinPrice     *int64
+	MaxPrice     *int64
+}
+
+// Те же фильтры, что в ListProducts: общее число найденных товаров для пагинации.
+func (q *Queries) CountProducts(ctx context.Context, arg CountProductsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countProducts,
+		arg.TitlePattern,
+		arg.CategoryID,
+		arg.MinPrice,
+		arg.MaxPrice,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -108,13 +126,21 @@ SELECT p.id, p.seller_id, p.category_id, c.name AS category_name,
        p.title, p.description, p.price, p.created_at, p.updated_at
 FROM products p
 JOIN categories c ON c.id = p.category_id
+WHERE ($1::text IS NULL OR p.title ILIKE $1::text)
+  AND ($2::bigint IS NULL OR p.category_id = $2::bigint)
+  AND ($3::bigint IS NULL OR p.price >= $3::bigint)
+  AND ($4::bigint IS NULL OR p.price <= $4::bigint)
 ORDER BY p.created_at DESC, p.id DESC
-LIMIT $2 OFFSET $1
+LIMIT $6 OFFSET $5
 `
 
 type ListProductsParams struct {
-	PageOffset int32
-	PageLimit  int32
+	TitlePattern *string
+	CategoryID   *int64
+	MinPrice     *int64
+	MaxPrice     *int64
+	PageOffset   int32
+	PageLimit    int32
 }
 
 type ListProductsRow struct {
@@ -129,9 +155,16 @@ type ListProductsRow struct {
 	UpdatedAt    time.Time
 }
 
-// Колонки те же и в том же порядке, что в GetProduct: так обе строки результата одинаковы по составу.
+// Все фильтры необязательные: если параметр NULL, условие пропускается.
 func (q *Queries) ListProducts(ctx context.Context, arg ListProductsParams) ([]ListProductsRow, error) {
-	rows, err := q.db.Query(ctx, listProducts, arg.PageOffset, arg.PageLimit)
+	rows, err := q.db.Query(ctx, listProducts,
+		arg.TitlePattern,
+		arg.CategoryID,
+		arg.MinPrice,
+		arg.MaxPrice,
+		arg.PageOffset,
+		arg.PageLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
