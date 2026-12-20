@@ -19,6 +19,8 @@ type Deps struct {
 	Categories CategoryLister
 	Users      UserStore
 	Products   ProductStore
+	Images     ImageStore
+	Files      FileStorage
 	Tokens     TokenService
 	Log        *slog.Logger
 }
@@ -27,7 +29,7 @@ type Deps struct {
 func NewRouter(d Deps) http.Handler {
 	mux := http.NewServeMux()
 	ah := &authHandlers{users: d.Users, tokens: d.Tokens, log: d.Log}
-	ph := &productHandlers{store: d.Products, log: d.Log}
+	ph := &productHandlers{store: d.Products, images: d.Images, files: d.Files, log: d.Log}
 	protected := requireAuth(d.Tokens)
 
 	mux.HandleFunc("GET /health", health(d.DB))
@@ -42,6 +44,7 @@ func NewRouter(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/products", ph.list)
 	mux.Handle("PUT /api/products/{id}", protected(http.HandlerFunc(ph.update)))
 	mux.Handle("DELETE /api/products/{id}", protected(http.HandlerFunc(ph.delete)))
+	mux.Handle("POST /api/products/{id}/images", protected(http.HandlerFunc(ph.uploadImage)))
 	return mux
 }
 

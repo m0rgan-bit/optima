@@ -71,7 +71,7 @@ func (h *productHandlers) update(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
-	writeJSON(w, http.StatusOK, toProductResponse(product))
+	h.writeProduct(ctx, w, http.StatusOK, product)
 }
 
 func (h *productHandlers) delete(w http.ResponseWriter, r *http.Request) {

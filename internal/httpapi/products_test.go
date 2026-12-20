@@ -112,6 +112,8 @@ func (f *fakeProducts) DeleteProduct(_ context.Context, a db.DeleteProductParams
 type productEnv struct {
 	*testEnv
 	products *fakeProducts
+	images   *fakeImages
+	files    *fakeFiles
 }
 
 func newProductEnv(t *testing.T) *productEnv {
@@ -122,15 +124,18 @@ func newProductEnv(t *testing.T) *productEnv {
 	}
 	users := newFakeUsers()
 	products := newFakeProducts()
+	images, files := &fakeImages{}, newFakeFiles()
 	h := NewRouter(Deps{
 		DB:         okPinger{},
 		Categories: noCategories{},
 		Users:      users,
 		Products:   products,
+		Images:     images,
+		Files:      files,
 		Tokens:     tm,
 		Log:        slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
-	return &productEnv{testEnv: &testEnv{h: h, users: users, tokens: tm}, products: products}
+	return &productEnv{testEnv: &testEnv{h: h, users: users, tokens: tm}, products: products, images: images, files: files}
 }
 
 // newUser регистрирует пользователя и возвращает его токен.

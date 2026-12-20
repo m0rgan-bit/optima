@@ -67,6 +67,8 @@ func main() {
 			Categories: queries,
 			Users:      queries,
 			Products:   queries,
+			Images:     queries,
+			Files:      imgStore,
 			Tokens:     tokens,
 			Log:        log,
 		}),

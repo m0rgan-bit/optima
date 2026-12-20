@@ -159,6 +159,12 @@ func (h *productHandlers) list(w http.ResponseWriter, r *http.Request) {
 		items = append(items, toProductResponse(db.GetProductRow(row)))
 	}
 
+	if err := h.attachImages(ctx, items); err != nil {
+		h.log.Error("load product images failed", "err", err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+
 	writeJSON(w, http.StatusOK, productListResponse{
 		Items:      items,
 		Page:       page,

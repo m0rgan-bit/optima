@@ -36,8 +36,10 @@ type ProductStore interface {
 }
 
 type productHandlers struct {
-	store ProductStore
-	log   *slog.Logger
+	store  ProductStore
+	images ImageStore
+	files  FileStorage
+	log    *slog.Logger
 }
 
 // productInput — что клиент присылает при создании товара.
@@ -178,5 +180,5 @@ func (h *productHandlers) get(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
-	writeJSON(w, http.StatusOK, toProductResponse(product))
+	h.writeProduct(ctx, w, http.StatusOK, product)
 }
