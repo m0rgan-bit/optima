@@ -1,0 +1,16 @@
+# Генерация моков: "$(go env GOPATH)/bin/mockery.exe"
+with-expecter: true
+dir: "internal/httpapi/mocks"
+outpkg: mocks
+filename: "mock_{{.InterfaceName}}.go"
+mockname: "Mock{{.InterfaceName}}"
+packages:
+  github.com/m0rgan-bit/optima/internal/httpapi:
+    interfaces:
+      Pinger:
+      CategoryLister:
+      UserStore:
+      TokenService:
+      ProductStore:
+      ImageStore:
+      FileStorage:
