@@ -1,4 +1,4 @@
-# Генерация моков: "$(go env GOPATH)/bin/mockery.exe"
+# Генерация моков: mockery
 with-expecter: true
 dir: "internal/httpapi/mocks"
 outpkg: mocks
